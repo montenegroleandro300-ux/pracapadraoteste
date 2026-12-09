@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eleição Praça / Servidor Padrão</title>
+    <style>
+        :root {
+            --azul-marinha: #00274c;
+            --azul-claro: #00509e;
+            --dourado: #c5a059;
+            --fundo: #f0f4f8;
+            --branco: #ffffff;
+            --cinza-borda: #cbd5e1;
+            --texto: #1e293b;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--fundo); color: var(--texto); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { max-width: 800px; width: 100%; background: var(--branco); border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); overflow: hidden; border-top: 6px solid var(--azul-marinha); }
+        header { background: var(--azul-marinha); color: var(--branco); padding: 20px; text-align: center; }
+        header h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.5px; }
+        header p { margin: 5px 0 0; color: var(--dourado); font-weight: bold; font-size: 0.95rem; }
+        .content { padding: 25px; }
+        .login-box { max-width: 400px; margin: 20px auto; text-align: center; }
+        input[type="text"], input[type="password"] {
+            width: 100%; padding: 12px; font-size: 1.1rem; border: 2px solid var(--cinza-borda);
+            border-radius: 6px; margin: 12px 0; text-align: center; letter-spacing: 1px;
+        }
+        input:focus { border-color: var(--azul-claro); outline: none; }
+        button {
+            background: var(--azul-marinha); color: var(--branco); border: none; padding: 12px 24px;
+            font-size: 1rem; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; transition: 0.2s;
+        }
+        button:hover { background: var(--azul-claro); }
+        button:disabled { background: #94a3b8; cursor: not-allowed; }
+        .eleitor-info { background: #e2e8f0; padding: 12px 15px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid var(--azul-marinha); }
+        .categoria-card { border: 1px solid var(--cinza-borda); border-radius: 8px; padding: 15px; margin-bottom: 20px; }
+        .categoria-card h2 { margin: 0 0 12px; font-size: 1.15rem; color: var(--azul-marinha); border-bottom: 2px solid var(--dourado); padding-bottom: 5px; }
+        .candidato-item {
+            display: flex; align-items: center; padding: 8px 10px; border-radius: 5px;
+            cursor: pointer; transition: background 0.15s; border-bottom: 1px solid #f1f5f9;
+        }
+        .candidato-item:hover { background: #f8fafc; }
+        .candidato-item input { margin-right: 12px; transform: scale(1.2); cursor: pointer; }
+        .candidato-info { font-size: 0.95rem; }
+        .candidato-post { font-weight: bold; color: var(--azul-claro); }
+        .erro { color: #dc2626; font-weight: bold; margin-top: 10px; font-size: 0.9rem; }
+        .sucesso { text-align: center; padding: 30px 10px; }
+        .sucesso h2 { color: #16a34a; }
+        .hidden { display: none; }
+        .admin-link { text-align: center; margin-top: 30px; font-size: 0.8rem; }
+        .admin-link a { color: #64748b; text-decoration: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; margin-bottom: 25px; }
+        th, td { border: 1px solid var(--cinza-borda); padding: 8px; text-align: left; font-size: 0.9rem; }
+        th { background: var(--azul-marinha); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>ELEIÇÃO MILITAR E SERVIDOR PADRÃO</h1>
+        <p>Votação Oficial da Tripulação</p>
+    </header>
+
+    <div class="content">
+        <!-- TELA 1: LOGIN POR NIP -->
+        <div id="tela-login" class="login-box">
+            <h3>Identificação do Eleitor</h3>
+            <p>Digite seu <strong>NIP</strong> (com ou sem pontos) para liberar a cédula de votação:</p>
+            <input type="text" id="input-nip" placeholder="Ex: 00.0000.00" maxlength="12">
+            <button id="btn-entrar" onclick="verificarNIP()">Acessar Cédula</button>
+            <div id="msg-erro-login" class="erro"></div>
+        </div>
+
+        <!-- TELA 2: CÉDULA DE VOTAÇÃO -->
+        <div id="tela-votacao" class="hidden">
+            <div class="eleitor-info" id="dados-eleitor"></div>
+            <p style="font-size: 0.9rem; color: #475569;">Selecione <strong>1 (um) candidato</strong> em cada uma das 4 categorias abaixo. Seu próprio nome foi ocultado automaticamente da sua categoria.</p>
+            
+            <form id="form-voto" onsubmit="enviarVoto(event)">
+                <div id="lista-categorias"></div>
+                <div id="msg-erro-voto" class="erro" style="margin-bottom: 15px;"></div>
+                <button type="submit" id="btn-confirmar">Confirmar e Registrar Voto</button>
+            </form>
+        </div>
+
+        <!-- TELA 3: CONFIRMAÇÃO -->
+        <div id="tela-sucesso" class="sucesso hidden">
+            <h2>Voto Registrado com Sucesso!</h2>
+            <p>Sua participação foi contabilizada e seu NIP foi bloqueado para novas votações.</p>
+            <button onclick="location.reload()" style="max-width: 250px; margin-top: 15px;">Voltar ao Início</button>
+        </div>
+
+        <!-- TELA 4: APURAÇÃO (ADMIN) -->
+        <div id="tela-admin" class="hidden">
+            <h3>Apuração Parcial / Final</h3>
+            <p id="total-votantes"></p>
+            <div id="resultado-tabelas"></div>
+            <button onclick="location.reload()" style="max-width: 200px;">Sair da Apuração</button>
+        </div>
+
+        <div class="admin-link">
+            <a href="#" onclick="abrirAdmin()">Área da Comissão (Apuração)</a>
+        </div>
+    </div>
+</div>
+
+<!-- FIREBASE SDK -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // COLE AQUI A CONFIGURAÇÃO DO SEU FIREBASE (Passo 2 das instruções)
+    // =========================================================================
+    const firebaseConfig = {
+        apiKey: "SUA_API_KEY_AQUI",
+        authDomain: "SEU_PROJETO.firebaseapp.com",
+        projectId: "SEU_PROJECT_ID",
+        storageBucket: "SEU_PROJETO.appspot.com",
+        messagingSenderId: "SEU_SENDER_ID",
+        appId: "SEU_APP_ID"
+    };
+    // =========================================================================
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // SENHA PARA VER O RESULTADO DA APURAÇÃO (Altere se desejar)
+    const SENHA_COMISSAO = "admin2026";
+
+    // BASE DE DADOS DA TRIPULAÇÃO
+    const TRIPULACAO = [
+        // SO/SG
+        { cat: "SO/SG", post: "SO", esp: "PL", nip: "97.0151.64", nome: "MARCELO FERNANDO ALVARENGA CARDOSO" },
+        { cat: "SO/SG", post: "SO", esp: "AD", nip: "98.0200.99", nome: "ALLAN BARBOSA DE SOUZA" },
+        { cat: "SO/SG", post: "SO", esp: "PL", nip: "99.1862.33", nome: "SILTON DA SILVA MAURICIO JUNIOR" },
+        { cat: "SO/SG", post: "SO", esp: "PL", nip: "99.1855.04", nome: "RICHARD CRUZ BASILIO" },
+        { cat: "SO/SG", post: "SO", esp: "PL", nip: "00.0568.63", nome: "LEANDRO FERNANDES CRUZ" },
+        { cat: "SO/SG", post: "SO", esp: "PL", nip: "01.0241.59", nome: "ROBSON DE ANDRADE MATTOS" },
+        { cat: "SO/SG", post: "SO", esp: "MR", nip: "01.0615.51", nome: "LEONARDO SOUZA DE ALMEIDA" },
+        { cat: "SO/SG", post: "SO", esp: "MR", nip: "01.0269.09", nome: "MICHAEL CLAYTON BELARMINO DA SILVA PEREIRA" },
+        { cat: "SO/SG", post: "1S", esp: "CN", nip: "02.1454.72", nome: "DIEGO JOSÉ MOURA SOUZA" },
+        { cat: "SO/SG", post: "1S", esp: "MO", nip: "05.0305.28", nome: "ISMAILE DOS SANTOS LEMOS" },
+        { cat: "SO/SG", post: "1S", esp: "PL", nip: "06.0334.40", nome: "RENAN DA SILVA PINHEIRO" },
+        { cat: "SO/SG", post: "2S", esp: "PL", nip: "08.0335.79", nome: "SAMUEL NERY ALBINO" },
+        { cat: "SO/SG", post: "2S", esp: "MT", nip: "09.0195.02", nome: "ARTHUR DA SILVA ABRAHÃO" },
+        { cat: "SO/SG", post: "2S", esp: "CA", nip: "09.0176.74", nome: "IVONALDO BARBOSA DOS SANTOS" },
+        { cat: "SO/SG", post: "2S", esp: "PL", nip: "09.0167.75", nome: "CELSO AUGUSTO VIEIRA MACHADO" },
+        { cat: "SO/SG", post: "2S", esp: "PL", nip: "10.0165.03", nome: "CARLOS MAGNO LIMA DE SOUSA JÚNIOR" },
+        { cat: "SO/SG", post: "2S", esp: "MA", nip: "07.4499.84", nome: "MARCIO SANTOS DE SOUZA" },
+        { cat: "SO/SG", post: "2S", esp: "ES", nip: "11.0307.71", nome: "EVERSSON FELIPE FREIRE COIMBRA" },
+        { cat: "SO/SG", post: "2S", esp: "QI", nip: "13.1264.58", nome: "FILIPE SANTANA SILVA" },
+        { cat: "SO/SG", post: "3S", esp: "AD", nip: "14.1472.89", nome: "LARISSA DOS SANTOS CORREIA" },
+        { cat: "SO/SG", post: "3S", esp: "AM", nip: "12.0300.40", nome: "LUÃ DIAS DA ROCHA" },
+        { cat: "SO/SG", post: "3S", esp: "EL", nip: "15.0285.42", nome: "FERNANDO LEANDRO SILVA PINTO" },
+
+        // CB/MN
+        { cat: "CB/MN", post: "CB", esp: "PL", nip: "19.0084.57", nome: "DYONATHAS BRAGA FONSECA" },
+        { cat: "CB/MN", post: "CB-RM2", esp: "PL", nip: "25.4455.29", nome: "RAYSSA ARAUJO BATISTA" },
+        { cat: "CB/MN", post: "MN-RM2", esp: "", nip: "19.0567.53", nome: "MATHEUS DA FONSECA LOPES" },
+        { cat: "CB/MN", post: "MN-RM2", esp: "", nip: "24.3325.26", nome: "SEVERINO NICÁCIO RODRIGUES FILHO" },
+        { cat: "CB/MN", post: "MN-RM2", esp: "", nip: "25.1121.21", nome: "CARLOS HENRIQUE DE SOUZA FERREIRA MONTEIRO" },
+        { cat: "CB/MN", post: "MN-RM2", esp: "", nip: "25.2931.25", nome: "ANDREY BLEY LIMA" },
+
+        // TTC
+        { cat: "TTC", post: "SO", esp: "RM1-ES", nip: "86.9661.20", nome: "MARCOS ALEXANDRE MORONARE" },
+        { cat: "TTC", post: "SO", esp: "RM1-PL", nip: "83.8644.74", nome: "REGINALDO RAMOS DE LIMA FILHO" },
+        { cat: "TTC", post: "2ºSG", esp: "RM1-CP", nip: "86.2976.86", nome: "CLAUDIO HILTON DO NASCIMENTO" },
+        { cat: "TTC", post: "SO", esp: "RM1-FN-IF", nip: "85.7750.61", nome: "DELMARIO PAIVA DE ALMEIDA JUNIOR" },
+        { cat: "TTC", post: "SO", esp: "RM1-ES", nip: "06.8980.68", nome: "VAGNER DE OLIVEIRA SILVA" },
+        { cat: "TTC", post: "SO", esp: "RM1-AD", nip: "87.1963.44", nome: "CARLOS EDUARDO EXPEDITO DE SOUZA MOSCA" },
+        { cat: "TTC", post: "SO", esp: "RM1-QI", nip: "86.5825.93", nome: "MARCIO SOARES DE SOUZA" },
+        { cat: "TTC", post: "SO", esp: "RM1-CP", nip: "86.9227.93", nome: "MARCELO AZEVEDO LEITE" },
+        { cat: "TTC", post: "SO", esp: "RM1-CO", nip: "85.7448.67", nome: "JOSÉ CLEBER COSTA MEIRELES" },
+        { cat: "TTC", post: "SO", esp: "RM1-FN-MO", nip: "85.0018.05", nome: "FRANCISCO HENRIQUE DO NASCIMENTO" },
+        { cat: "TTC", post: "SO", esp: "RM1-FN-IF", nip: "06.4093.69", nome: "MARCELO SANTOS LIMA" },
+        { cat: "TTC", post: "SO", esp: "RM1-FN-IF", nip: "85.7746.42", nome: "FRANCISCO JOSÉ DE MATTOS ALVES" },
+        { cat: "TTC", post: "SO", esp: "RM1-PL", nip: "95.0878.42", nome: "JEAN CARLOS DANTAS ALVES" },
+        { cat: "TTC", post: "SO", esp: "RM1-OR", nip: "86.1632.81", nome: "MARCELO LEONINO PEREIRA VOGADO" },
+        { cat: "TTC", post: "SO", esp: "RM1-EL", nip: "87.3546.67", nome: "LUCIANO CAETANO DA SILVA" },
+        { cat: "TTC", post: "2ºSG", esp: "RM1-AR", nip: "86.4044.15", nome: "RUBEM LEÔNCIO DA MOTA FILHO" },
+
+        // CIVIS
+        { cat: "Civis", post: "SC", esp: "NI", nip: "82.1106.54", nome: "CRISTINA CID BARBOSA" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "86.1298.13", nome: "FERNANDO RIBEIRO" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "86.5934.55", nome: "JOSÉ HENRIQUE DE SOUZA SILVA" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "86.1708.72", nome: "MARINEZ XAVIER DE OLIVEIRA" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "86.0580.45", nome: "PAULO HENRIQUE DE ALMEIDA VAZ" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "80.1065.01", nome: "SERGIO DE OLIVEIRA MOURA" },
+        { cat: "Civis", post: "SC", esp: "NI", nip: "86.1845.80", nome: "WALDIR VINAGRE GOMES" }
+    ];
+
+    const CATEGORIAS = ["SO/SG", "CB/MN", "TTC", "Civis"];
+    let eleitorAtual = null;
+
+    function limparNIP(nip) {
+        return nip.replace(/\D/g, "");
+    }
+
+    // Formata NIP automaticamente enquanto digita
+    document.getElementById("input-nip").addEventListener("input", function(e) {
+        let v = e.target.value.replace(/\D/g, "");
+        if (v.length > 2) v = v.slice(0,2) + "." + v.slice(2);
+        if (v.length > 7) v = v.slice(0,7) + "." + v.slice(7,9);
+        e.target.value = v;
+    });
+
+    window.verificarNIP = async function() {
+        const nipDigitado = limparNIP(document.getElementById("input-nip").value);
+        const msgErro = document.getElementById("msg-erro-login");
+        const btn = document.getElementById("btn-entrar");
+        msgErro.textContent = "";
+
+        if (nipDigitado.length !== 8) {
+            msgErro.textContent = "Por favor, digite um NIP válido com 8 dígitos.";
+            return;
+        }
+
+        const pessoa = TRIPULACAO.find(p => limparNIP(p.nip) === nipDigitado);
+        if (!pessoa) {
+            msgErro.textContent = "NIP não encontrado na relação de votantes.";
+            return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Verificando...";
+
+        try {
+            // Verifica no Firebase se esse NIP já votou
+            const docRef = doc(db, "votos", nipDigitado);
+            const docSnap = await getDoc(docRef);
+
+            if (docSnap.exists()) {
+                msgErro.textContent = "Este NIP já registrou voto anteriormente.";
+                btn.disabled = false;
+                btn.textContent = "Acessar Cédula";
+                return;
+            }
+
+            eleitorAtual = pessoa;
+            montarCedula();
+        } catch (error) {
+            console.error(error);
+            msgErro.textContent = "Erro ao conectar ao banco de dados. Verifique a configuração do Firebase.";
+            btn.disabled = false;
+            btn.textContent = "Acessar Cédula";
+        }
+    };
+
+    function montarCedula() {
+        document.getElementById("tela-login").classList.add("hidden");
+        document.getElementById("tela-votacao").classList.remove("hidden");
+
+        document.getElementById("dados-eleitor").innerHTML = `
+            <strong>Eleitor(a):</strong> ${eleitorAtual.post} ${eleitorAtual.esp} ${eleitorAtual.nome}<br>
+            <strong>NIP:</strong> ${eleitorAtual.nip} | <strong>Categoria:</strong> ${eleitorAtual.cat}
+        `;
+
+        const container = document.getElementById("lista-categorias");
+        container.innerHTML = "";
+
+        CATEGORIAS.forEach((cat, index) => {
+            // Filtra os candidatos da categoria EXCLUINDO o próprio eleitor
+            const candidatos = TRIPULACAO.filter(p => p.cat === cat && limparNIP(p.nip) !== limparNIP(eleitorAtual.nip));
+
+            let html = `<div class="categoria-card"><h2>${index + 1}. Categoria ${cat}</h2>`;
+            candidatos.forEach(c => {
+                const nipLimpo = limparNIP(c.nip);
+                const titulo = [c.post, c.esp].filter(Boolean).join(" ");
+                html += `
+                    <label class="candidato-item">
+                        <input type="radio" name="cat_${index}" value="${nipLimpo}">
+                        <span class="candidato-info"><span class="candidato-post">${titulo}</span> — ${c.nome}</span>
+                    </label>
+                `;
+            });
+            html += `</div>`;
+            container.innerHTML += html;
+        });
+    }
+
+    window.enviarVoto = async function(event) {
+        event.preventDefault();
+        const msgErro = document.getElementById("msg-erro-voto");
+        const btn = document.getElementById("btn-confirmar");
+        msgErro.textContent = "";
+
+        const escolhas = {};
+        for (let i = 0; i < CATEGORIAS.length; i++) {
+            const selecionado = document.querySelector(`input[name="cat_${i}"]:checked`);
+            if (!selecionado) {
+                msgErro.textContent = `Você precisa selecionar um candidato na categoria "${CATEGORIAS[i]}".`;
+                return;
+            }
+            if (selecionado.value === limparNIP(eleitorAtual.nip)) {
+                msgErro.textContent = "Não é permitido votar em si mesmo.";
+                return;
+            }
+            escolhas[CATEGORIAS[i]] = selecionado.value;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Registrando voto...";
+
+        try {
+            const nipEleitorLimpo = limparNIP(eleitorAtual.nip);
+            // Salva o documento usando o NIP como ID (impede duplicidade)
+            await setDoc(doc(db, "votos", nipEleitorLimpo), {
+                eleitorNip: eleitorAtual.nip,
+                eleitorNome: eleitorAtual.nome,
+                votos: escolhas,
+                dataHora: new Date().toISOString()
+            });
+
+            document.getElementById("tela-votacao").classList.add("hidden");
+            document.getElementById("tela-sucesso").classList.remove("hidden");
+        } catch (error) {
+            console.error(error);
+            msgErro.textContent = "Falha ao registrar voto. Tente novamente ou verifique sua conexão.";
+            btn.disabled = false;
+            btn.textContent = "Confirmar e Registrar Voto";
+        }
+    };
+
+    window.abrirAdmin = async function() {
+        const senha = prompt("Digite a senha da Comissão Eleitoral:");
+        if (senha !== SENHA_COMISSAO) {
+            if (senha !== null) alert("Senha incorreta!");
+            return;
+        }
+
+        document.getElementById("tela-login").classList.add("hidden");
+        document.getElementById("tela-votacao").classList.add("hidden");
+        document.getElementById("tela-sucesso").classList.add("hidden");
+        document.getElementById("tela-admin").classList.remove("hidden");
+
+        const querySnapshot = await getDocs(collection(db, "votos"));
+        const contagem = {};
+        TRIPULACAO.forEach(p => contagem[limparNIP(p.nip)] = 0);
+
+        let totalVotos = 0;
+        querySnapshot.forEach((doc) => {
+            totalVotos++;
+            const dados = doc.data().votos;
+            CATEGORIAS.forEach(cat => {
+                const nipVotado = dados[cat];
+                if (contagem[nipVotado] !== undefined) {
+                    contagem[nipVotado]++;
+                }
+            });
+        });
+
+        document.getElementById("total-votantes").innerHTML = `<strong>Total de eleitores que já votaram:</strong> ${totalVotos} de ${TRIPULACAO.length}`;
+
+        const resDiv = document.getElementById("resultado-tabelas");
+        resDiv.innerHTML = "";
+
+        CATEGORIAS.forEach(cat => {
+            const candidatos = TRIPULACAO
+                .filter(p => p.cat === cat)
+                .map(p => ({ ...p, votos: contagem[limparNIP(p.nip)] }))
+                .sort((a, b) => b.votos - a.votos);
+
+            let html = `<h4>Categoria: ${cat}</h4><table><tr><th>Posto/Grad</th><th>Nome</th><th>Votos</th></tr>`;
+            candidatos.forEach(c => {
+                html += `<tr><td>${c.post} ${c.esp}</td><td>${c.nome}</td><td><strong>${c.votos}</strong></td></tr>`;
+            });
+            html += `</table>`;
+            resDiv.innerHTML += html;
+        });
+    };
+</script>
+
+</body>
+</html>
